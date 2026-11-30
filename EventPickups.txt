@@ -1,0 +1,300 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local GUI_NAME = "AutoTouchGUI_Snowflake"
+local TARGET_NAME = "Snowflake"
+local PICKUP_FOLDER = "EventPickups"
+local IDLE_TIME = 3
+local UPDATE_TIME = 0.2
+
+if playerGui:FindFirstChild(GUI_NAME) then
+	playerGui[GUI_NAME]:Destroy()
+end
+
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+
+local isMoving = false
+local isMinimized = false
+local isScriptActive = true
+local lastPosition = rootPart.Position
+local lastMoveTime = tick()
+local currentTarget = nil
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = GUI_NAME
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 250, 0, 180)
+mainFrame.Position = UDim2.new(0.5, -125, 0.5, -90)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = mainFrame
+
+local titleBar = Instance.new("Frame")
+titleBar.Name = "TitleBar"
+titleBar.Size = UDim2.new(1, 0, 0, 35)
+titleBar.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+titleBar.BorderSizePixel = 0
+titleBar.Parent = mainFrame
+
+local titleCorner = Instance.new("UICorner")
+titleCorner.CornerRadius = UDim.new(0, 12)
+titleCorner.Parent = titleBar
+
+local titleFix = Instance.new("Frame")
+titleFix.Size = UDim2.new(1, 0, 0, 12)
+titleFix.Position = UDim2.new(0, 0, 1, -12)
+titleFix.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+titleFix.BorderSizePixel = 0
+titleFix.Parent = titleBar
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -80, 1, 0)
+titleLabel.Position = UDim2.new(0, 10, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Auto Snowflake"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextSize = 16
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = titleBar
+
+local minimizeButton = Instance.new("TextButton")
+minimizeButton.Name = "MinimizeButton"
+minimizeButton.Size = UDim2.new(0, 30, 0, 30)
+minimizeButton.Position = UDim2.new(1, -70, 0, 2)
+minimizeButton.BackgroundColor3 = Color3.fromRGB(80, 150, 220)
+minimizeButton.BorderSizePixel = 0
+minimizeButton.Text = "-"
+minimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+minimizeButton.TextSize = 18
+minimizeButton.Font = Enum.Font.GothamBold
+minimizeButton.Parent = titleBar
+
+local minCorner = Instance.new("UICorner")
+minCorner.CornerRadius = UDim.new(0, 8)
+minCorner.Parent = minimizeButton
+
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "CloseButton"
+closeButton.Size = UDim2.new(0, 30, 0, 30)
+closeButton.Position = UDim2.new(1, -35, 0, 2)
+closeButton.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+closeButton.BorderSizePixel = 0
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.TextSize = 16
+closeButton.Font = Enum.Font.GothamBold
+closeButton.Parent = titleBar
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 8)
+closeCorner.Parent = closeButton
+
+local contentFrame = Instance.new("Frame")
+contentFrame.Name = "ContentFrame"
+contentFrame.Size = UDim2.new(1, 0, 1, -35)
+contentFrame.Position = UDim2.new(0, 0, 0, 35)
+contentFrame.BackgroundTransparency = 1
+contentFrame.Parent = mainFrame
+
+local startButton = Instance.new("TextButton")
+startButton.Name = "StartButton"
+startButton.Size = UDim2.new(1, -20, 0, 40)
+startButton.Position = UDim2.new(0, 10, 0, 15)
+startButton.BackgroundColor3 = Color3.fromRGB(50, 180, 80)
+startButton.BorderSizePixel = 0
+startButton.Text = "BẮT ĐẦU"
+startButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+startButton.TextSize = 16
+startButton.Font = Enum.Font.GothamBold
+startButton.Parent = contentFrame
+
+local startCorner = Instance.new("UICorner")
+startCorner.CornerRadius = UDim.new(0, 8)
+startCorner.Parent = startButton
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Name = "StatusLabel"
+statusLabel.Size = UDim2.new(1, -20, 0, 60)
+statusLabel.Position = UDim2.new(0, 10, 0, 65)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Trạng thái: Đang dừng\nMục tiêu: Snowflake (EventPickups)"
+statusLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+statusLabel.TextSize = 13
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.TextYAlignment = Enum.TextYAlignment.Top
+statusLabel.TextWrapped = true
+statusLabel.Parent = contentFrame
+
+local function cleanup()
+	isScriptActive = false
+	isMoving = false
+	if humanoid and humanoid.Parent then
+		humanoid:MoveTo(rootPart.Position)
+	end
+end
+
+closeButton.MouseButton1Click:Connect(function()
+	cleanup()
+	screenGui:Destroy()
+end)
+
+minimizeButton.MouseButton1Click:Connect(function()
+	isMinimized = not isMinimized
+	if isMinimized then
+		mainFrame.Size = UDim2.new(0, 250, 0, 35)
+		contentFrame.Visible = false
+		minimizeButton.Text = "+"
+	else
+		mainFrame.Size = UDim2.new(0, 250, 0, 180)
+		contentFrame.Visible = true
+		minimizeButton.Text = "-"
+	end
+end)
+
+screenGui.AncestryChanged:Connect(function()
+	if not screenGui.Parent then
+		cleanup()
+	end
+end)
+
+mainFrame.AncestryChanged:Connect(function()
+	if not mainFrame.Parent then
+		cleanup()
+	end
+end)
+
+local function getClosestTarget()
+	local pickupFolder = workspace:FindFirstChild(PICKUP_FOLDER)
+	if not pickupFolder then return nil end
+	
+	local closestPart = nil
+	local minDistance = math.huge
+	
+	for _, obj in ipairs(pickupFolder:GetDescendants()) do
+		if obj:IsA("BasePart") and obj.Name == TARGET_NAME then
+			local distance = (obj.Position - rootPart.Position).Magnitude
+			if distance < minDistance then
+				minDistance = distance
+				closestPart = obj
+			end
+		end
+	end
+	
+	return closestPart
+end
+
+local idleCheckConn
+idleCheckConn = RunService.Heartbeat:Connect(function()
+	if not isScriptActive then
+		idleCheckConn:Disconnect()
+		return
+	end
+	
+	if not isMoving then return end
+	if not rootPart or not rootPart.Parent then return end
+	
+	local currentPos = rootPart.Position
+	local moved = (currentPos - lastPosition).Magnitude > 0.1
+	
+	if moved then
+		lastPosition = currentPos
+		lastMoveTime = tick()
+	else
+		local idleDuration = tick() - lastMoveTime
+		if idleDuration >= IDLE_TIME then
+			local nudgePos = currentPos + Vector3.new(
+				math.random(-3, 3),
+				0,
+				math.random(-3, 3)
+			)
+			humanoid:MoveTo(nudgePos)
+			task.wait(0.3)
+			if currentTarget and currentTarget.Parent then
+				humanoid:MoveTo(currentTarget.Position)
+			end
+			lastMoveTime = tick()
+			lastPosition = rootPart.Position
+		end
+	end
+end)
+
+startButton.MouseButton1Click:Connect(function()
+	if not isScriptActive then return end
+	
+	isMoving = not isMoving
+	
+	if isMoving then
+		startButton.Text = "DỪNG LẠI"
+		startButton.BackgroundColor3 = Color3.fromRGB(220, 80, 80)
+		statusLabel.Text = "Trạng thái: Đang tìm Snowflake"
+		statusLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+		lastMoveTime = tick()
+		lastPosition = rootPart.Position
+		
+		task.spawn(function()
+			while isMoving and isScriptActive and humanoid.Health > 0 do
+				currentTarget = getClosestTarget()
+				
+				if currentTarget then
+					humanoid:MoveTo(currentTarget.Position)
+					statusLabel.Text = "Trạng thái: Đang đi tới Snowflake"
+				else
+					statusLabel.Text = "Trạng thái: Không tìm thấy Snowflake\n(Kiểm tra folder EventPickups)"
+					statusLabel.TextColor3 = Color3.fromRGB(255, 200, 100)
+				end
+				
+				task.wait(UPDATE_TIME)
+			end
+		end)
+	else
+		startButton.Text = "BẮT ĐẦU"
+		startButton.BackgroundColor3 = Color3.fromRGB(50, 180, 80)
+		statusLabel.Text = "Trạng thái: Đã dừng"
+		statusLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+		humanoid:MoveTo(rootPart.Position)
+	end
+end)
+
+local function onTouched(hit)
+	if isMoving and isScriptActive and hit.Name == TARGET_NAME then
+		isMoving = false
+		startButton.Text = "BẮT ĐẦU"
+		startButton.BackgroundColor3 = Color3.fromRGB(50, 180, 80)
+		statusLabel.Text = "Trạng thái: Đã chạm Snowflake!"
+		statusLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+		humanoid:MoveTo(rootPart.Position)
+	end
+end
+
+rootPart.Touched:Connect(onTouched)
+
+player.CharacterAdded:Connect(function(newChar)
+	character = newChar
+	humanoid = newChar:WaitForChild("Humanoid")
+	rootPart = newChar:WaitForChild("HumanoidRootPart")
+	
+	isMoving = false
+	startButton.Text = "BẮT ĐẦU"
+	startButton.BackgroundColor3 = Color3.fromRGB(50, 180, 80)
+	
+	rootPart.Touched:Connect(onTouched)
+end)
